@@ -24,7 +24,7 @@ Dray shows who made it and its repo, and asks before installing: a plugin runs c
      "description": "Run tasks on Cubicle boxes.",
      "author": "yogesharc",
      "repo": "monorepo-labs/dray-plugin-cubicle",
-     "commit": "36d518b1c240e61655fb53a0a3044935f076ec9d",
+     "commit": "c079a88c6508cbe655cf83fbd69bbaec79856595",
      "icon": "icon.svg"
    }
    ```
