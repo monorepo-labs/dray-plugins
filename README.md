@@ -68,4 +68,8 @@ The check reads your listing as data and never runs your plugin. The review is w
 
 ## How it is served
 
-On every merge, [publish.yml](.github/workflows/publish.yml) builds `index.json` from `plugins/` and publishes it to GitHub Pages: <https://monorepo-labs.github.io/dray-plugins/index.json>. The app, the site and the CLI read that one file.
+On every merge, and once a day, [publish.yml](.github/workflows/publish.yml) builds `index.json` from `plugins/` and publishes it to GitHub Pages: <https://monorepo-labs.github.io/dray-plugins/index.json>. The app, the site and the CLI read that one file.
+
+Each listed commit is packed into a `.tar.gz` of the plugin's folder and attached to this repo's release for that plugin (tag `plugin-<name>`), one file per commit ([release.mjs](scripts/release.mjs)). The index carries its URL (`archive`) and SHA-256 (`sha256`), and Dray installs that file, refusing one whose hash doesn't match. `installs` is GitHub's download count summed over the plugin's files, refreshed by the daily run.
+
+`node scripts/build-index.mjs --local` packs the files into `_site/files/` instead, touching no release, for a Dray pointed at that index with `DRAY_PLUGINS_INDEX=_site/index.json`.

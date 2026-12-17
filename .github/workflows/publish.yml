@@ -4,14 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Daily, so a listing whose repo vanished drops out without a push.
+  # Daily, so a listing whose repo vanished drops out without a push and
+  # install counts (release downloads) move.
   schedule:
     - cron: "17 4 * * *"
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Each job asks for its own: build writes releases, deploy writes Pages.
+permissions: {}
 
 concurrency:
   group: pages
@@ -23,7 +22,11 @@ jobs:
   # and found none on two pushes in a row.
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    # Releases: each plugin's file is uploaded to one (scripts/release.mjs).
+    permissions:
+      contents: write
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +42,9 @@ jobs:
 
   deploy:
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
