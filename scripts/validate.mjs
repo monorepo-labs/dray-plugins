@@ -1,7 +1,7 @@
 // Checks a listing PR, or listing files on disk:
 //   node scripts/validate.mjs plugins/myplugin.json
-// In CI it runs on pull_request_target from the base branch, and reads the
-// PR's files as data at its head commit, so a PR can't change what checks it.
+// In CI it runs from the PR's base commit and reads the PR's files as data at
+// its head commit, so the listing never runs and main's rules judge it.
 
 import { readFile, readdir, appendFile } from "node:fs/promises";
 import { checkEntry, checkRemote, gh, raw } from "./lib.mjs";

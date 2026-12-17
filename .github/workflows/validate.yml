@@ -1,10 +1,12 @@
 name: Listing check
 
-# pull_request_target runs this file and scripts/ as they are on main, never
-# as the PR has them, and the PR's listing is only read as data. Never check
-# out the PR's head here.
+# pull_request, not pull_request_target: GitHub's default Actions policy
+# blocks the latter on public repos since December 2026, and it fails at
+# startup with no jobs. The checkout below is the base commit, so scripts/
+# run as main has them and the PR's listing is only read as data; a PR that
+# edits this file or scripts/ shows it in the diff the review must approve.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited]
 
 permissions:
@@ -22,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
