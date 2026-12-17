@@ -1,0 +1,71 @@
+# Dray plugins
+
+The listing behind Dray's plugin marketplace: Settings › Plugins in the app, [drayhq.com/plugins](https://drayhq.com/plugins), and `dray plugin add <name>`.
+
+Each plugin lives in its author's own GitHub repo. This repo holds one small file per plugin saying where it is and which commit to install. Today's plugins are sandbox providers; the format is in Dray's [plugin docs](https://www.drayhq.com/docs/plugins/sandboxes).
+
+## Install one
+
+```bash
+dray plugin add cubicle
+```
+
+Dray shows who made it and its repo, and asks before installing: a plugin runs code on your machine. It installs the commit listed here, never the repo's latest.
+
+## List yours
+
+1. Put your plugin in a public GitHub repo, its manifest at the root (or in a folder you name with `path`). Test it with `dray plugin add <your repo's git URL>` first.
+2. Fork this repo and add `plugins/<name>.json`:
+
+   ```json
+   {
+     "name": "cubicle",
+     "kind": "sandbox",
+     "description": "Run tasks on Cubicle boxes.",
+     "author": "yogesharc",
+     "repo": "monorepo-labs/dray-plugin-cubicle",
+     "commit": "36d518b1c240e61655fb53a0a3044935f076ec9d",
+     "icon": "icon.svg"
+   }
+   ```
+
+3. Open a PR. The listing check runs on it, then a maintainer reviews it. Once it is approved and the check passes, it merges itself, and the marketplace shows it within about ten minutes.
+
+To ship a new version, open a PR changing `commit`. To delist, open one deleting your file.
+
+## Fields
+
+| Field | |
+|---|---|
+| `name` | What people type after `dray plugin add`. Must equal your manifest's `id` and the file's name: 2–32 lowercase letters and digits, starting with a letter. First come, first served. |
+| `kind` | Your manifest's `kind`: `sandbox`. |
+| `description` | One line, up to 100 characters. Say what it does, not that it is great. |
+| `author` | Your GitHub login. It must be the login opening the PR. |
+| `repo` | The public repo holding the plugin, `owner/name`. |
+| `commit` | The full 40-character sha to install. Never a branch or tag: those can move after review. |
+| `path` | Optional. The folder holding the manifest, where it isn't the repo's root. |
+| `icon` | Optional. An `.svg` or `.png` in the plugin's folder, under 100 KB, square. |
+
+The marketplace's title and version come from your manifest's `name` and `version` at that commit. [schema/entry.schema.json](schema/entry.schema.json) has the same rules for your editor.
+
+## What the check looks at
+
+- The PR changes only `plugins/<name>.json` files.
+- Each file is valid JSON with the fields above and nothing else.
+- `author` is the PR's author and a real GitHub account.
+- `repo` exists and is public, and `commit` is in it.
+- The manifest at that commit is one Dray accepts: protocol, kind, id, name, run line, image and sizes, as Dray checks them at install. Its `id` equals `name`.
+- The name and repo aren't listed already, and an existing listing keeps its author.
+- `icon`, when given, is in the folder and small enough.
+
+Run it before opening the PR:
+
+```bash
+node scripts/validate.mjs plugins/<name>.json
+```
+
+The check reads your listing as data and never runs your plugin. The review is where a person looks at the code.
+
+## How it is served
+
+On every merge, [publish.yml](.github/workflows/publish.yml) builds `index.json` from `plugins/` and publishes it to GitHub Pages: <https://monorepo-labs.github.io/dray-plugins/index.json>. The app, the site and the CLI read that one file.
