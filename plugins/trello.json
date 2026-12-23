@@ -1,0 +1,9 @@
+{
+  "name": "trello",
+  "kind": "issues",
+  "description": "Your Trello cards as issues in Dray.",
+  "author": "monorepo-labs",
+  "repo": "monorepo-labs/dray-plugin-trello",
+  "commit": "00b472f2b2a3f66919dac7395479567c588ea064",
+  "icon": "icon.svg"
+}
