@@ -2,7 +2,7 @@
   "name": "jira",
   "kind": "issues",
   "description": "Your Jira Cloud issues in Dray.",
-  "author": "yogesharc",
+  "author": "monorepo-labs",
   "repo": "monorepo-labs/dray-plugin-jira",
   "commit": "cb6ff1b93a7530dd599239b953a08d01d0ecc1a3",
   "icon": "icon.svg"
