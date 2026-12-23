@@ -15,7 +15,7 @@
     },
     "kind": { "description": "The manifest's kind.", "enum": ["sandbox", "issues"] },
     "description": { "description": "One line, up to 100 characters.", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^\\r\\n]+$" },
-    "author": { "description": "Your GitHub login.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$" },
+    "author": { "description": "Your GitHub login. monorepo-labs only for that org's own repos.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$" },
     "repo": { "description": "The public GitHub repo holding the plugin, owner/name.", "type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$" },
     "commit": { "description": "The full commit sha Dray installs.", "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "path": { "description": "The folder in the repo holding the manifest. Leave it out for the repo's root.", "type": "string" },

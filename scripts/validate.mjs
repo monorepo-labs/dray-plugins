@@ -4,7 +4,7 @@
 // its head commit, so the listing never runs and main's rules judge it.
 
 import { readFile, readdir, appendFile } from "node:fs/promises";
-import { checkEntry, checkRemote, gh, raw } from "./lib.mjs";
+import { HOUSE, authorProblems, checkEntry, checkRemote, gh, raw } from "./lib.mjs";
 
 const MAINTAINERS = ["OWNER", "MEMBER", "COLLABORATOR"];
 const results = [];
@@ -14,6 +14,12 @@ function report(file, problems, note) {
   results.push({ file, problems, note });
   if (problems.length) failed = true;
   for (const p of problems) console.log(`::error file=${file}::${p}`);
+}
+
+/** Whether `login` can push to `repo`, as GitHub says. A failed read is a no. */
+async function canWrite(repo, login) {
+  const got = await gh(`repos/${repo}/collaborators/${login}/permission`).catch((e) => void console.log(`couldn't read ${login}'s access: ${e.message}`));
+  return ["admin", "write"].includes(got?.permission);
 }
 
 async function baseEntries() {
@@ -30,7 +36,7 @@ async function baseEntries() {
   return out;
 }
 
-async function checkOne(file, text, { base, opener, maintainer, existing }) {
+async function checkOne(file, text, { base, opener, maintainer, existing, here }) {
   let entry;
   try {
     entry = JSON.parse(text);
@@ -39,11 +45,9 @@ async function checkOne(file, text, { base, opener, maintainer, existing }) {
   }
   const problems = checkEntry(entry, file.split("/").pop());
   if (problems.length) return report(file, problems);
-  if (opener && !maintainer && entry.author.toLowerCase() !== opener.toLowerCase()) {
-    problems.push(`author is ${entry.author}, but this PR is opened by ${opener}: list a plugin under your own login`);
-  }
-  if (existing && existing.author.toLowerCase() !== entry.author.toLowerCase()) {
-    problems.push(`this listing belongs to ${existing.author}; its author can't change`);
+  if (opener) {
+    const writer = entry.author.toLowerCase() === HOUSE && (await canWrite(here, opener));
+    problems.push(...authorProblems({ entry, existing, opener, maintainer, writer }));
   }
   if (!existing && base) {
     for (const [other, e] of base) {
@@ -97,7 +101,7 @@ async function fromPullRequest(event) {
       report(f.filename, ["couldn't read it at the PR's head commit"]);
       continue;
     }
-    await checkOne(f.filename, bytes.toString("utf8"), { base, opener, maintainer, existing });
+    await checkOne(f.filename, bytes.toString("utf8"), { base, opener, maintainer, existing, here: event.repository.full_name });
   }
 }
 

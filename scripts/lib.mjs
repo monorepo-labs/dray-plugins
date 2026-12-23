@@ -18,6 +18,30 @@ const BUILT_IN = ["boat", "instabox", "agent37", "e2b"];
 // The trackers Dray builds in, which a tracker plugin can't be named for.
 const TRACKERS = ["linear", "github", "gitlab"];
 const SCOPES = ["assigned", "created", "all"];
+/** The org behind Dray, which lists its own plugins under its own name. */
+export const HOUSE = "monorepo-labs";
+
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const inHouse = (repo) => same(String(repo).split("/")[0], HOUSE);
+
+/**
+ * Who may list `entry` under its `author`, the problems found. `writer` says
+ * the opener can push to this repo, which is what listing as HOUSE takes.
+ */
+export function authorProblems({ entry, existing, opener, maintainer, writer }) {
+  const out = [];
+  const house = same(entry.author, HOUSE);
+  if (house && !writer) out.push(`only someone with write access to this repo can list a plugin as ${HOUSE}`);
+  if (!house && !maintainer && !same(entry.author, opener)) {
+    out.push(`author is ${entry.author}, but this PR is opened by ${opener}: list a plugin under your own login`);
+  }
+  // A listing of our own repo may move to our name; no other changes hands.
+  const toHouse = house && writer && inHouse(entry.repo) && inHouse(existing?.repo);
+  if (existing && !same(existing.author, entry.author) && !toHouse) {
+    out.push(`this listing belongs to ${existing.author}; its author can't change`);
+  }
+  return out;
+}
 
 export function validName(name) {
   return (
@@ -147,6 +171,7 @@ export function checkEntry(entry, fileName) {
   else if (/[\r\n]/.test(d)) out.push("description must be one line");
   if (typeof entry.author !== "string" || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(entry.author)) out.push("author must be a GitHub login");
   if (typeof entry.repo !== "string" || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(entry.repo)) out.push("repo must be owner/name on GitHub");
+  if (same(entry.author, HOUSE) && !inHouse(entry.repo)) out.push(`author ${HOUSE} is for plugins in a ${HOUSE} repo`);
   if (typeof entry.commit !== "string" || !/^[0-9a-f]{40}$/.test(entry.commit)) out.push("commit must be a full 40-character commit sha");
   const relative = (p) => typeof p === "string" && p.length > 0 && !p.startsWith("/") && !p.split("/").includes("..") && !p.includes("\\");
   if (entry.path !== undefined && !relative(entry.path)) out.push("path must be a folder inside the repo, like plugins/cubicle");
