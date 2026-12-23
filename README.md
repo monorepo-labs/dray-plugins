@@ -1,8 +1,8 @@
 # Dray plugins
 
-The listing behind Dray's plugin marketplace: Settings › Plugins in the app, [drayhq.com/plugins](https://drayhq.com/plugins), and `dray plugin add <name>`.
+The listing behind Dray's plugin marketplace: Settings › Sandboxes and Settings › Integrations in the app, [drayhq.com/plugins](https://drayhq.com/plugins), and `dray plugin add <name>`.
 
-Each plugin lives in its author's own GitHub repo. This repo holds one small file per plugin saying where it is and which commit to install. Today's plugins are sandbox providers; the format is in Dray's [plugin docs](https://www.drayhq.com/docs/plugins/sandboxes).
+Each plugin lives in its author's own GitHub repo. This repo holds one small file per plugin saying where it is and which commit to install. There are two kinds, each with its format in Dray's docs: [sandbox providers](https://www.drayhq.com/docs/plugins/sandboxes) (`sandbox`) and [issue trackers](https://www.drayhq.com/docs/plugins/issue-trackers) (`issues`).
 
 ## Install one
 
@@ -38,7 +38,7 @@ To ship a new version, open a PR changing `commit`. To delist, open one deleting
 | Field | |
 |---|---|
 | `name` | What people type after `dray plugin add`. Must equal your manifest's `id` and the file's name: 2–32 lowercase letters and digits, starting with a letter. First come, first served. |
-| `kind` | Your manifest's `kind`: `sandbox`. |
+| `kind` | Your manifest's `kind`: `sandbox` or `issues`. |
 | `description` | One line, up to 100 characters. Say what it does, not that it is great. |
 | `author` | Your GitHub login. It must be the login opening the PR. |
 | `repo` | The public repo holding the plugin, `owner/name`. |
@@ -54,7 +54,7 @@ The marketplace's title and version come from your manifest's `name` and `versio
 - Each file is valid JSON with the fields above and nothing else.
 - `author` is the PR's author and a real GitHub account.
 - `repo` exists and is public, and `commit` is in it.
-- The manifest at that commit is one Dray accepts: protocol, kind, id, name, run line, image and sizes, as Dray checks them at install. Its `id` equals `name`.
+- The manifest at that commit is one Dray accepts: protocol, kind, id, name and run line, then a sandbox's image and sizes or a tracker's fields and scopes, as Dray checks them at install. Its `id` equals `name`.
 - The name and repo aren't listed already, and an existing listing keeps its author.
 - `icon`, when given, is in the folder and small enough.
 
