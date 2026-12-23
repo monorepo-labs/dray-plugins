@@ -2,7 +2,7 @@
 // dependencies. Only ever reads a listing PR's files as data: nothing from a
 // PR or a plugin repo is run here.
 
-export const KINDS = ["sandbox"];
+export const KINDS = ["sandbox", "issues"];
 // Where a plugin's manifest may sit, first found wins.
 export const MANIFESTS = ["plugin.json"];
 export const PROTOCOL = 1;
@@ -15,6 +15,33 @@ export const ICON_MAX = 100 * 1024;
 // could pass here and be refused at install.
 const RESERVED = ["cloud", "here", "local", "plugin", "sandbox", "this", "none"];
 const BUILT_IN = ["boat", "instabox", "agent37", "e2b"];
+// The trackers Dray builds in, which a tracker plugin can't be named for.
+const TRACKERS = ["linear", "github", "gitlab"];
+const SCOPES = ["assigned", "created", "all"];
+/** The org behind Dray, which lists its own plugins under its own name. */
+export const HOUSE = "monorepo-labs";
+
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const inHouse = (repo) => same(String(repo).split("/")[0], HOUSE);
+
+/**
+ * Who may list `entry` under its `author`, the problems found. `writer` says
+ * the opener can push to this repo, which is what listing as HOUSE takes.
+ */
+export function authorProblems({ entry, existing, opener, maintainer, writer }) {
+  const out = [];
+  const house = same(entry.author, HOUSE);
+  if (house && !writer) out.push(`only someone with write access to this repo can list a plugin as ${HOUSE}`);
+  if (!house && !maintainer && !same(entry.author, opener)) {
+    out.push(`author is ${entry.author}, but this PR is opened by ${opener}: list a plugin under your own login`);
+  }
+  // A listing of our own repo may move to our name; no other changes hands.
+  const toHouse = house && writer && inHouse(entry.repo) && inHouse(existing?.repo);
+  if (existing && !same(existing.author, entry.author) && !toHouse) {
+    out.push(`this listing belongs to ${existing.author}; its author can't change`);
+  }
+  return out;
+}
 
 export function validName(name) {
   return (
@@ -68,6 +95,44 @@ export async function fetchManifest(entry) {
   return { problem: `no ${MANIFESTS.join(" or ")} in ${entry.repo}${entry.path ? `/${entry.path}` : ""} at ${entry.commit.slice(0, 7)}` };
 }
 
+/** What a tracker's manifest has of its own (byo_boat/plugin.rs `check_tracker`). */
+function checkTracker(m) {
+  const out = [];
+  if (TRACKERS.includes(m.id)) out.push(`manifest id ${m.id} is a tracker Dray builds in`);
+  const fields = Array.isArray(m.fields) ? m.fields : [];
+  if (!fields.length) out.push("manifest names no fields, so there is nothing to sign in with");
+  fields.forEach((f, i) => {
+    if (typeof f !== "object" || f === null || typeof f.id !== "string" || !/^[a-z][A-Za-z0-9_]{0,31}$/.test(f.id)) {
+      return out.push(`manifest field ${i + 1} needs an id of 1 to 32 letters, digits or _, starting with a lowercase letter`);
+    }
+    if (fields.slice(0, i).some((seen) => seen?.id === f.id)) out.push(`two manifest fields are named ${f.id}`);
+    if (typeof f.label !== "string" || !f.label.trim() || Buffer.byteLength(f.label) > 60) out.push(`manifest field ${f.id} needs a label of 1 to 60 characters`);
+    for (const k of ["secret", "optional"]) if (f[k] !== undefined && typeof f[k] !== "boolean") out.push(`manifest field ${f.id}: ${k} must be true or false`);
+    if (f.url != null) out.push(...checkFieldUrl(f, fields));
+  });
+  const strings = (v) => v === undefined || (Array.isArray(v) && v.every((s) => typeof s === "string"));
+  if (!strings(m.commands)) out.push("manifest commands must be a list of names");
+  if (!strings(m.scopes)) out.push("manifest scopes must be a list of names");
+  else for (const s of m.scopes ?? []) if (!SCOPES.includes(s)) out.push(`manifest scope ${JSON.stringify(s)} isn't ${SCOPES.join(", ")}`);
+  if (m.icon != null && (typeof m.icon !== "string" || m.icon.startsWith("/") || m.icon.split("/").includes("..") || !/\.(svg|png)$/.test(m.icon))) {
+    out.push("manifest icon must be an .svg or .png file in the plugin's folder");
+  }
+  return out;
+}
+
+/** A field's link: `{id}` in it stands for another field's answer, never a secret's. */
+function checkFieldUrl(f, fields) {
+  if (typeof f.url !== "string") return [`manifest field ${f.id}: url must be a string`];
+  if (/\{[^}]*$/.test(f.url)) return [`manifest field ${f.id}: its url has an open {`];
+  const names = [...f.url.matchAll(/\{([^}]*)\}/g)].map((n) => n[1]);
+  const stranger = names.find((n) => !fields.some((o) => o?.id === n && n !== f.id && !o.secret));
+  if (stranger !== undefined) return [`manifest field ${f.id}: its url names {${stranger}}, which isn't another field that is shown`];
+  if (!f.url.startsWith("https://") && !(names.length && f.url.startsWith(`{${names[0]}}`))) {
+    return [`manifest field ${f.id}: its url must be an https address, or start with a field holding one`];
+  }
+  return [];
+}
+
 /** Dray's manifest checks (byo_boat/plugin.rs `check`). Answers the problems found. */
 export function checkManifest(m) {
   const out = [];
@@ -85,6 +150,7 @@ export function checkManifest(m) {
     if (!Array.isArray(m.sizes) || !m.sizes.length || !m.sizes.every(sizeOk)) out.push("manifest sizes must each have an id, vcpu and memoryGb");
     else if (m.defaultSize != null && !m.sizes.some((s) => s.id === m.defaultSize)) out.push(`manifest default size ${m.defaultSize} isn't among its sizes`);
   }
+  if (kind === "issues") out.push(...checkTracker(m));
   if (m.keyUrl != null && (typeof m.keyUrl !== "string" || !m.keyUrl.startsWith("https://"))) out.push("manifest keyUrl must be an https address");
   if (m.version != null && typeof m.version !== "string") out.push("manifest version must be a string");
   return out;
@@ -105,6 +171,7 @@ export function checkEntry(entry, fileName) {
   else if (/[\r\n]/.test(d)) out.push("description must be one line");
   if (typeof entry.author !== "string" || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(entry.author)) out.push("author must be a GitHub login");
   if (typeof entry.repo !== "string" || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(entry.repo)) out.push("repo must be owner/name on GitHub");
+  if (same(entry.author, HOUSE) && !inHouse(entry.repo)) out.push(`author ${HOUSE} is for plugins in a ${HOUSE} repo`);
   if (typeof entry.commit !== "string" || !/^[0-9a-f]{40}$/.test(entry.commit)) out.push("commit must be a full 40-character commit sha");
   const relative = (p) => typeof p === "string" && p.length > 0 && !p.startsWith("/") && !p.split("/").includes("..") && !p.includes("\\");
   if (entry.path !== undefined && !relative(entry.path)) out.push("path must be a folder inside the repo, like plugins/cubicle");
