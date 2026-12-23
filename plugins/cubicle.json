@@ -2,7 +2,7 @@
   "name": "cubicle",
   "kind": "sandbox",
   "description": "Run tasks on Cubicle boxes.",
-  "author": "yogesharc",
+  "author": "monorepo-labs",
   "repo": "monorepo-labs/dray-plugin-cubicle",
   "commit": "c079a88c6508cbe655cf83fbd69bbaec79856595",
   "icon": "icon.svg"
